@@ -1,6 +1,6 @@
 #!/bin/bash
 # stamp-image.sh: strip every metadata tag from an image (colour profile kept), report any AI-tool mention
-# that was there, then write Kika's credit. Alt text is the page's job; this script never writes a Description
+# that was there, then write Kika's credit (plus the Web Statement of Rights and Licensor URL that Google Images shows, 26 Oct). Alt text is the page's job; this script never writes a Description
 # unless one is passed. Exits non-zero when a file could not be stamped, so nothing leaves unstamped.
 #
 #   stamp-image.sh [--tool "App 1.2.0"] [--title "Title"] [--desc "Alt text"] file.png [file2.jpg ...]
@@ -43,7 +43,8 @@ for f in "$@"; do
   fi
   t="${TITLE:-$(echo "$base" | sed 's/[-_]/ /g')}"
   args=(-q -overwrite_original -XMP-dc:Creator="$CREATOR" -XMP-dc:Rights="Copyright $YEAR Kika, akakika.com" \
-        -XMP-photoshop:Source="akakika.com" -XMP-photoshop:Credit="akakika.com" -XMP-xmp:CreatorTool="$TOOL" -XMP-dc:Title="$t")
+        -XMP-photoshop:Source="akakika.com" -XMP-photoshop:Credit="akakika.com" -XMP-xmp:CreatorTool="$TOOL" -XMP-dc:Title="$t" \
+        -XMP-xmpRights:Marked=True -XMP-xmpRights:WebStatement="https://akakika.com" -XMP-plus:LicensorURL="https://akakika.com")
   [ -n "$DESC" ] && args+=(-XMP-dc:Description="$DESC")
   "$EXIF" "${args[@]}" "$f" 2>/dev/null
   # read it back: a stamp that did not land is a failure, never a silent pass
