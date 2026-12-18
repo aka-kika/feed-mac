@@ -28,7 +28,7 @@ Publish from the routine runtime that holds the COMPLETE report. Never substitut
 
 Adapt only the configuration shape to your client's requirements. Keep the URL and the Authorization header unchanged.
 
-If your connector form has no header field, put the key in the server URL instead: ${pathToken}/api/mcp/${agentKey} (the last path segment becomes the Authorization header; the same works for ${pathToken}/api/publish/${agentKey}). Treat that URL as a secret.
+If your connector form has only an API key box, paste the key there as it is (feed_ and 64 characters, without Bearer); Feed reads it from Authorization, X-API-Key or Api-Key. If your connector form has no key field at all, put the key in the server URL instead: ${pathToken}/api/mcp/${agentKey} (the last path segment becomes the Authorization header; the same works for ${pathToken}/api/publish/${agentKey}). Treat that URL as a secret.
 
 3. If you use an HTTP tool instead, POST JSON to ${origin}/api/publish with that Authorization header and Content-Type: application/json. The JSON body is the same as publish_report's arguments. Do not use browser clicks to submit reports.
 

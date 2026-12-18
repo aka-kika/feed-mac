@@ -9,6 +9,7 @@ It checks:
 - A key can be prepared for every source in `lib/types.ts`; an unknown source is a 400
 - Muse is on the list and its icon is served. An agent not on the list can be added by name, with a PNG icon or none (an SVG or any other kind is refused), once per name, never under a listed agent's name, only by the signed-in owner and never on the public origin; its key's instructions carry its name, it publishes under its own id, and the report list carries the custom agents. A rename keeps its id, key and reports. Removing it revokes its keys at once, no new key can be made for it, one with reports keeps its name and one without is gone, and adding the name again brings the same agent back
 - Connection instructions never carry a third-party token, name the public publish origin with the path-token form, and state the rate limit
+- API key boxes: the bare key as `Authorization` (with or without `Bearer` or `Token`), `X-API-Key` or `Api-Key` publishes and opens MCP like Bearer; the key in the URL wins over an `Authorization` header that holds no Feed key; a wrong, changed or missing key is 401 and one `key refused` line that names the header and never holds the key
 - Source-scoped publishing with Markdown and a binary attachment
 - Identical retry returns the same id; a changed payload returns 409
 - Comments, favourites, read and archive

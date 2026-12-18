@@ -31,12 +31,23 @@ function throttle(key: Publisher, runId: unknown) {
   hits.push(now); publishHits.set(key.id, hits);
 }
 export function logPublish(key: Publisher, runId: unknown, outcome: string) { console.log(`${new Date().toISOString()} publish key=${key.id} source=${key.source} run_id=${typeof runId === 'string' ? runId.slice(0, 160) : '-'} outcome=${outcome}`); }
+// Where an agent's key may come in. Connector forms differ: a header field (Authorization: Bearer), an API key box that
+// sends the bare key as Authorization or as X-API-Key / Api-Key, or no field at all (the key as the URL's last segment,
+// which main.mjs turns into Authorization). Only a whole feed_ key counts; anything else is no key.
+const AGENT_KEY = /^(?:(?:bearer|token)\s+)?(feed_[a-f0-9]{64})$/i;
+export function agentToken(headers: Headers): { token: string | null; via: string } {
+  const sent = [['authorization', headers.get('authorization')], ['x-api-key', headers.get('x-api-key')], ['api-key', headers.get('api-key')]].filter(([, v]) => v) as [string, string][];
+  for (const [name, value] of sent) { const token = value.trim().match(AGENT_KEY)?.[1]; if (token && /^feed_[a-f0-9]{64}$/.test(token)) return { token, via: name }; }
+  return { token: null, via: sent.map(([name]) => name).join('+') || 'none' };
+}
+// A refused key is one line: which header carried something and why it failed. Never the key, never the value.
+function logRefused(request: Request, via: string, reason: string) { console.log(`${new Date().toISOString()} key refused path=${new URL(request.url).pathname.slice(0, 40)} via=${via} reason=${reason}`); }
 export async function publisher(request: Request): Promise<Publisher> {
   sameOrigin(request);
-  const token = request.headers.get('authorization')?.match(/^Bearer (feed_[a-f0-9]{64})$/)?.[1];
-  if (!token) throw new HttpError(401, 'A valid agent publishing key is required.');
-  const key = await db().prepare('SELECT id, owner, source FROM agent_keys WHERE hash = ?').bind(await hash(token)).first<Publisher>();
-  if (!key) throw new HttpError(401, 'This publishing key is invalid or has been revoked.');
+  const found = agentToken(request.headers);
+  if (!found.token) { logRefused(request, found.via, 'no-key'); throw new HttpError(401, 'A valid agent publishing key is required.'); }
+  const key = await db().prepare('SELECT id, owner, source FROM agent_keys WHERE hash = ?').bind(await hash(found.token)).first<Publisher>();
+  if (!key) { logRefused(request, found.via, 'unknown-key'); throw new HttpError(401, 'This publishing key is invalid or has been revoked.'); }
   return key;
 }
 /** Reading needs both: the key's source on the allow list, and a request that came in on the read door. */

@@ -1,6 +1,6 @@
 # Publish complete reports to local Feed
 
-Use the private connection instructions generated in Settings → Agent connections. Each key identifies one source and publishes. It cannot read reports or comments, unless the owner turned reading on for its source (see the end of this guide). Local Feed requires only `Authorization: Bearer <agent key>`.
+Use the private connection instructions generated in Settings → Agent connections. Each key identifies one source and publishes. It cannot read reports or comments, unless the owner turned reading on for its source (see the end of this guide). Local Feed requires only `Authorization: Bearer <agent key>`. A connector form with only an API key box works too: Feed also takes the bare key as `Authorization`, or as `X-API-Key` or `Api-Key`.
 
 The scheduled routine must call publishing from the runtime that has both the FULL completed output and protected credentials. Never publish a receipt about another conversation instead of its contents. If the runtime cannot read the completed output, say delivery is blocked. Do not invent content.
 

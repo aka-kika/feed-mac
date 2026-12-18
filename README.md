@@ -8,7 +8,7 @@
 <img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black">
 <img alt="SQLite" src="https://img.shields.io/badge/data-SQLite%20%2B%20files-555555">
 <img alt="MCP server" src="https://img.shields.io/badge/MCP-publish%20and%20read-6E56CF">
-<img alt="Version" src="https://img.shields.io/badge/release-1.7.0-blue">
+<img alt="Version" src="https://img.shields.io/badge/release-1.7.1-blue">
 <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-green">
 </p>
 
@@ -87,9 +87,9 @@ Authorization: Bearer <agent key>
 
 The same call is the MCP tool `publish_report` at `/api/mcp` over Streamable HTTP. Required: `run_id`, `routine`, `title`, `markdown`. Optional: `published_at` (ISO with timezone), `notify` (short text for the phone notification, up to 240 characters; without it the notification shows the routine name) and up to five `attachments` as `{ name, type, base64 }`, 2 MB each, 5 MB total, 8 MB per request.
 
-Retrying the same payload returns the same report. A different body under the same `run_id` is a `409`. Retry on network errors, `429` and `5xx`, at most three times with backoff. Stop on `401`, `403`, `409`. The only publish lines in `logs/server.log` are throttled, conflict, duplicate and created. A bad key or broken JSON leaves no line. JSON that Feed rejects (bad fields, or an attachment it will not store) also leaves no line, unless that key is already over the limit: throttled is written before those checks.
+Retrying the same payload returns the same report. A different body under the same `run_id` is a `409`. Retry on network errors, `429` and `5xx`, at most three times with backoff. Stop on `401`, `403`, `409`. The only publish lines in `logs/server.log` are throttled, conflict, duplicate and created. A missing or unknown key is one `key refused` line, naming the header it came in (`via=`) and never the key. Broken JSON leaves no line. JSON that Feed rejects (bad fields, or an attachment it will not store) also leaves no line, unless that key is already over the limit: throttled is written before those checks.
 
-Connector forms without a header field can carry the key in the URL: `/api/mcp/<key>` or `/api/publish/<key>`. The full contract agents are handed is [public/downloads/LOCAL-PUBLISHING.md](public/downloads/LOCAL-PUBLISHING.md), also available from Settings as Copy or Download.
+Connector forms with only an API key box work as they are: Feed also takes the bare key as `Authorization` (without `Bearer`), or as `X-API-Key` or `Api-Key`. Forms without any key field can carry the key in the URL: `/api/mcp/<key>` or `/api/publish/<key>`; the URL wins over an `Authorization` header that holds no Feed key. The full contract agents are handed is [public/downloads/LOCAL-PUBLISHING.md](public/downloads/LOCAL-PUBLISHING.md), also available from Settings as Copy or Download.
 
 On the Mac, `scripts/publish-keychain.py SOURCE payload.json` reads `{ "url", "agent_key" }` from a Keychain item (service `com.feed.agent-keys` by default, or the name in `FEED_KEYCHAIN_SERVICE` or the file `keychain-service` in the data folder) and publishes without the key ever touching the command line.
 

@@ -39,7 +39,7 @@ const staticFiles=new Map();
 const staticFile=p=>{let f=staticFiles.get(p);if(!f){const bytes=readFileSync(p);f={bytes,etag:`"${createHash('sha256').update(bytes).digest('hex').slice(0,32)}"`};staticFiles.set(p,f);}return f;};
 let failures=0,blockedUntil=0;
 const sender=res=>(status,body,headers={})=>{res.writeHead(status,{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin','X-Frame-Options':'DENY',...headers});res.end(body??undefined)};
-const pathTokenOf=(url,req)=>{const m=url.pathname.match(/^(\/api\/(?:mcp|publish))\/(feed_[a-f0-9]{64})$/);if(m){url.pathname=m[1];if(!req.headers.authorization)req.headers.authorization=`Bearer ${m[2]}`;}};
+const pathTokenOf=(url,req)=>{const m=url.pathname.match(/^(\/api\/(?:mcp|publish))\/(feed_[a-f0-9]{64})$/);if(m){url.pathname=m[1];if(!/feed_[a-f0-9]{64}/.test(req.headers.authorization||''))req.headers.authorization=`Bearer ${m[2]}`;}};
 async function callRoute(req,res,send,url,authenticated,doorName){
  const h=new Headers();for(const [k,v]of Object.entries(req.headers))if(v!==undefined)h.set(k,Array.isArray(v)?v.join(','):v);
  const request=new Request(url,{method:req.method,headers:h,...(!['GET','HEAD'].includes(req.method)?{body:Readable.toWeb(req),duplex:'half'}:{})});

@@ -273,6 +273,14 @@ try{
  const outside=await toolCall('publish.example.test',readKey.token,'publish_report',{run_id:'public-door',routine:'Public door',title:'From outside',markdown:'Published from outside'});assert.ok(JSON.parse(JSON.parse(outside.text).result.content[0].text).id);
  // Revoking stops reading.
  assert.equal((await req('/api/keys/'+readKey.key.id,'DELETE',null,owner)).status,200);assert.equal((await toolCall(reader,readKey.token,'list_saved')).status,401);
+ // API key boxes: the bare key as Authorization, X-API-Key or Api-Key works like Bearer; the URL form wins over a foreign Authorization header; a refused key is logged without the key.
+ const boxKey=(await(await req('/api/keys','POST',{source:'muse',label:'Muse'},owner)).json()).token,mcpInit={jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:'2025-03-26',capabilities:{},clientInfo:{name:'box',version:'1'}}},accept={Accept:'application/json, text/event-stream'};
+ for(const h of [{Authorization:boxKey},{Authorization:'bearer '+boxKey},{Authorization:'Token '+boxKey},{'X-API-Key':boxKey},{'Api-Key':' '+boxKey+' '},{Authorization:'Bearer something-else','X-API-Key':boxKey}])assert.equal((await req('/api/mcp','POST',mcpInit,{...accept,...h})).status,200,JSON.stringify(Object.keys(h)));
+ assert.equal((await req('/api/mcp/'+boxKey,'POST',mcpInit,{...accept,Authorization:'Bearer something-else'})).status,200,'the URL key wins over a foreign header');
+ const wrongKey='feed_'+'0'.repeat(64);
+ for(const h of [{'X-API-Key':wrongKey},{Authorization:'Basic '+boxKey},{Authorization:boxKey.toUpperCase()},{Authorization:boxKey+'x'},{}])assert.equal((await req('/api/mcp','POST',mcpInit,{...accept,...h})).status,401,JSON.stringify(h).slice(0,30));
+ assert.equal((await req('/api/publish','POST',{run_id:'box-1',routine:'Box check',title:'From an API key box',markdown:'Works'},{'X-API-Key':boxKey})).status,201);
+ assert.match(logs,/key refused path=\/api\/mcp via=x-api-key reason=unknown-key/);assert.match(logs,/key refused path=\/api\/mcp via=none reason=no-key/);assert.ok(!logs.includes(wrongKey)&&!logs.includes(boxKey),'a refused or accepted key is never logged');
  // Muse is on the list, with the icon of its own Mac app.
  assert.ok(SOURCES.some(s=>s.id==='muse'&&s.name==='Muse'));assert.equal((await req('/agents/muse.png','GET',null,owner)).status,200);
  // An agent not on the list: the owner adds it by name and gets the same key and instructions as a listed one.
