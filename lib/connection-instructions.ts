@@ -1,9 +1,7 @@
-import { sourceName } from './types';
-
 /** reader is the read door's address, set only for a source allowed to read. */
 export type Origins = { tailnet?: string | null; cloud?: string[]; loopback?: string | null; reader?: string | null };
-export function connectionInstructions(origin: string, source: string, agentKey: string, keyId: string, origins: Origins = {}) {
-  const name = sourceName(source);
+/** name: how the source is shown, a listed agent's or the one the owner gave a custom agent. */
+export function connectionInstructions(origin: string, name: string, agentKey: string, keyId: string, origins: Origins = {}) {
   const tailnet = origins.tailnet && origins.tailnet !== origin ? origins.tailnet : null;
   const cloud = (origins.cloud ?? []).filter(o => o !== origin);
   const loopback = origins.loopback && origins.loopback !== origin ? origins.loopback : null;

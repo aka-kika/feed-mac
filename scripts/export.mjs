@@ -18,6 +18,8 @@ const reports=sql.prepare('SELECT * FROM reports WHERE sample=0 ORDER BY publish
  });
  return {report:{...report,ticks},comments,attachments};
 });
+// Agents added in Settings because they were not on the list, so their reports keep their names. Installs from before 1.7 have none.
+const sources=sql.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='custom_sources'").get()?sql.prepare('SELECT id,name,icon,created_at,removed_at FROM custom_sources ORDER BY created_at,id').all():[];
 sql.close();
-writeFileSync(target,JSON.stringify({format:'feed-portable-v1',exported_at:new Date().toISOString(),reports}),{flag:'wx',mode:0o600});
-console.log(JSON.stringify({exported:reports.length,missing_attachments:missing}));
+writeFileSync(target,JSON.stringify({format:'feed-portable-v1',exported_at:new Date().toISOString(),sources,reports}),{flag:'wx',mode:0o600});
+console.log(JSON.stringify({exported:reports.length,custom_agents:sources.length,missing_attachments:missing}));

@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { List, MessageCircle, Archive, Bookmark, Circle, Star, MessageSquare, Search, Settings as SettingsIcon, Menu, X, RefreshCw, ArrowRight, Inbox, SlidersHorizontal, ClipboardCheck } from 'lucide-react';
 import { api, excerpt, dayLabel, mergeNewest, post } from '@/lib/client';
-import { SOURCES, sourceName, type Report, type Comment, type SourcePrefs, type Theme } from '@/lib/types';
+import { SOURCES, setCustomSources, sourceName, type CustomSource, type Report, type Comment, type SourcePrefs, type Theme } from '@/lib/types';
 import Reader from './Reader';
 import AgentIcon from './AgentIcon';
 import { validPalette, type Palette } from '@/lib/palettes';
@@ -11,7 +11,7 @@ import Modal from './Modal';
 import type { Kind } from '@/lib/kinds';
 
 type Counts = { total: number; unread: number; unread_news: number; unread_reports: number };
-type ListResult = { reports: Report[]; routines: { source: string; routine: string; kind: Kind }[]; counts: Counts; cursor: string | null };
+type ListResult = { reports: Report[]; routines: { source: string; routine: string; kind: Kind }[]; counts: Counts; sources: CustomSource[]; cursor: string | null };
 // The sidebar's Feed tab is the 'news' view; 'feed' (everything) stays as the view behind a source or a search.
 const views = [{ id: 'news', label: 'Feed', icon: List }, { id: 'reports', label: 'Reports', icon: ClipboardCheck }, { id: 'unread', label: 'Unread', icon: Circle }, { id: 'favourites', label: 'Favourites', icon: Star }, { id: 'saved', label: 'Saved', icon: Bookmark }, { id: 'commented', label: 'Commented', icon: MessageCircle }, { id: 'archive', label: 'Archive', icon: Archive }];
 const savedDay = (date: string) => { const day = dayLabel(date); return `Saved ${day === 'Today' || day === 'Yesterday' ? day.toLowerCase() : day}`; };
@@ -20,7 +20,7 @@ export default function Feed() {
   const [palette, setPalette] = useState<Palette>('original');
   const [theme, updateTheme] = useState<Theme>('system'), [ready, setReady] = useState(false);
   const [view, setView] = useState('news'), [source, setSource] = useState(''), [routine, setRoutine] = useState(''), [query, setQuery] = useState('');
-  const [list, setList] = useState<ListResult>({ reports: [], routines: [], counts: { total: 0, unread: 0, unread_news: 0, unread_reports: 0 }, cursor: null });
+  const [list, setList] = useState<ListResult>({ reports: [], routines: [], counts: { total: 0, unread: 0, unread_news: 0, unread_reports: 0 }, sources: [], cursor: null });
   const [selected, setSelected] = useState<Report | null>(null), [comments, setComments] = useState<Comment[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [focus, setFocus] = useState(false);
@@ -113,7 +113,10 @@ export default function Feed() {
   const routines = list.routines.filter(r => (!source || source === r.source) && (!listKind || r.kind === listKind));
   const badge = (id: string) => id === 'news' ? list.counts.unread_news : id === 'reports' ? list.counts.unread_reports : id === 'unread' ? list.counts.unread : 0;
   const activeSources = new Set(list.routines.map(r => r.source));
-  const visibleSources = SOURCES.filter(s => sourcePrefs[s.id] ?? (activeSources.has(s.id) || s.id === source));
+  // Agents the owner added sit after the listed ones; a removed one stays while it has reports.
+  const customSources = list.sources ?? [];
+  setCustomSources(customSources);
+  const visibleSources = [...SOURCES, ...customSources.filter(s => !s.removed || activeSources.has(s.id))].filter(s => sourcePrefs[s.id] ?? (activeSources.has(s.id) || s.id === source));
   let previousDay = '';
   return <main className={`feed-app ${selected || reading ? 'has-selection' : ''} ${sidebar ? 'sidebar-open' : ''} ${focus && selected ? 'focus-mode' : ''}`}>
     <a className="skip-link" href="#feed-list">Skip to reports</a>
@@ -132,7 +135,7 @@ export default function Feed() {
     </section>
     {selected ? <Reader key={selected.id} report={selected} comments={comments} setComments={updateComments} onBack={back} onChange={changeReport} onMove={moveRoutine} showError={showError} focus={focus} onToggleFocus={() => setFocus(v => !v)}/> : <section className="reader reader-placeholder"><button className="back-button" onClick={back}><ArrowRight size={18}/>Feed</button><div>{reading ? <><span className="loading-dot"/><p>Opening report…</p></> : <><div className="empty-glyph"><List size={28} strokeWidth={1.3}/></div><h2>A little space to catch up.</h2><p>Choose a report and settle in.</p><span className="keyboard-hint"><kbd>⌘</kbd> <kbd>K</kbd> to find something</span></>}</div></section>}
     {error && <div className="error-toast" role="alert"><p>{error}</p><button className="icon-button" aria-label="Dismiss error" onClick={() => setError('')}><X size={17}/></button></div>}
-    {settings && <Settings palette={palette} setPalette={setPalette} initialTab={settingsTab} theme={theme} setTheme={setTheme} onClose={() => setSettings(false)} sourcePrefs={sourcePrefs} setSourcePref={setSourcePref} activeSources={activeSources}/>}
+    {settings && <Settings palette={palette} setPalette={setPalette} initialTab={settingsTab} theme={theme} setTheme={setTheme} onClose={() => setSettings(false)} sourcePrefs={sourcePrefs} setSourcePref={setSourcePref} activeSources={activeSources} customSources={customSources} setCustomSources={sources => setList(l => ({ ...l, sources }))}/>}
     {search && <Modal title="Search reports" className="search-modal" onClose={() => setSearch(false)}><form onSubmit={e => { e.preventDefault(); setQuery(searchDraft.trim()); setSource(''); setRoutine(''); setView('feed'); setSearch(false); if (matchMedia('(max-width: 759px)').matches) close(); }}><label className="search-field"><Search size={21}/><input autoFocus value={searchDraft} onChange={e => setSearchDraft(e.target.value)} placeholder="Titles, content, routines…" aria-label="Search query" maxLength={200}/></label><div className="search-footer"><span>Search across all your agents.</span><button className="primary-button" type="submit">Search <ArrowRight size={16}/></button></div></form></Modal>}
   </main>;
 }

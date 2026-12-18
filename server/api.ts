@@ -1,7 +1,8 @@
 import { loopbackOrigin, publicOrigin, publishOrigins, readPort, readSources } from './storage.mjs';
 import { connectionInstructions } from '@/lib/connection-instructions';
-import { body, db, bucket, failure, hash, HttpError, json, ownedReport, owner, publish, publisher, reportUrl, sameOrigin } from '@/lib/server';
-import { publishShape, sourceSchema } from '@/lib/validation';
+import { body, connectableName, customSources, db, bucket, failure, hash, HttpError, json, ownedReport, owner, publish, publisher, reportUrl, sameOrigin } from '@/lib/server';
+import { publishShape } from '@/lib/validation';
+import { customCreate, customId, customUpdate, listedMatch, parseSource } from '@/lib/sources';
 import { KIND_SQL } from '@/lib/kinds';
 import { boxLabel, reportBoxes } from '@/lib/ticks';
 import { z } from 'zod';
@@ -38,7 +39,7 @@ async function handle(request: Request, context: Context) {
       const more = results.results.length > 40, items = results.results.slice(0, 40), last = items.at(-1);
       const routines = await db().prepare(`SELECT DISTINCT r.source, r.routine, ${KIND_SQL} AS kind FROM reports r WHERE r.owner = ? AND r.sample = 0 ORDER BY r.routine`).bind(user).all();
       const counts = await db().prepare(`SELECT count(*) AS total, coalesce(sum(CASE WHEN r.is_read = 0 AND r.archived = 0 THEN 1 ELSE 0 END),0) AS unread, coalesce(sum(CASE WHEN r.is_read = 0 AND r.archived = 0 AND ${KIND_SQL} = 'news' THEN 1 ELSE 0 END),0) AS unread_news, coalesce(sum(CASE WHEN r.is_read = 0 AND r.archived = 0 AND ${KIND_SQL} = 'report' THEN 1 ELSE 0 END),0) AS unread_reports FROM reports r WHERE r.owner = ? AND r.sample = 0`).bind(user).first();
-      return json({ reports: items, routines: routines.results, counts, cursor: more && last ? btoa(JSON.stringify([last[order], last.id])) : null });
+      return json({ reports: items, routines: routines.results, counts, sources: await customSources(user), cursor: more && last ? btoa(JSON.stringify([last[order], last.id])) : null });
     }
     if (route === 'reports' && id && path[2] === 'ticks' && method === 'GET') {
       if (!await db().prepare('SELECT 1 FROM reports WHERE id = ? AND owner = ?').bind(id, user).first()) throw new HttpError(404, 'Report not found.');
@@ -91,13 +92,48 @@ async function handle(request: Request, context: Context) {
     if (route === 'comments' && id && method === 'DELETE') { await db().prepare('DELETE FROM comments WHERE id = ? AND owner = ?').bind(id, user).run(); return json({ deleted: true }); }
     if (route === 'keys' && method === 'GET') { const result = await db().prepare('SELECT id, source, label, created_at, last_used_at FROM agent_keys WHERE owner = ? ORDER BY created_at DESC').bind(user).all(); return json({ keys: result.results, read_sources: readSources }); }
     if (route === 'keys' && method === 'POST') {
-
-      const data = z.object({ source: sourceSchema, label: z.string().trim().min(1).max(80) }).strict().parse(await body(request, 2000));
+      const data = z.object({ source: z.string().min(1).max(80), label: z.string().trim().min(1).max(80) }).strict().parse(await body(request, 2000));
+      const name = await connectableName(user, data.source); if (!name) throw new HttpError(400, 'Choose an agent from the list, or add it under Agent not on the list.');
       const bytes = crypto.getRandomValues(new Uint8Array(32)), token = 'feed_' + Array.from(bytes, b => b.toString(16).padStart(2, '0')).join(''), id = crypto.randomUUID(), created_at = new Date().toISOString();
       await db().prepare('INSERT INTO agent_keys (id, owner, source, label, hash, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(id, user, data.source, data.label, await hash(token), created_at).run();
-      return json({ token, instructions: connectionInstructions(url.origin, data.source, token, id, { tailnet: publicOrigin, cloud: publishOrigins, loopback: loopbackOrigin, reader: readSources.includes(data.source) ? `http://127.0.0.1:${readPort}` : null }), key: { id, source: data.source, label: data.label, created_at, last_used_at: null } }, 201);
+      return json({ token, instructions: connectionInstructions(url.origin, name, token, id, { tailnet: publicOrigin, cloud: publishOrigins, loopback: loopbackOrigin, reader: readSources.includes(data.source) ? `http://127.0.0.1:${readPort}` : null }), key: { id, source: data.source, label: data.label, created_at, last_used_at: null } }, 201);
     }
     if (route === 'keys' && id && method === 'DELETE') { await db().prepare('DELETE FROM agent_keys WHERE id = ? AND owner = ?').bind(id, user).run(); return json({ revoked: true }); }
+    // Agents not on the list. Removing one revokes its keys at once; one that has reports keeps its name and icon for them.
+    if (route === 'sources' && method === 'GET' && !id) return json({ sources: await customSources(user) });
+    if (route === 'sources' && method === 'POST' && !id) {
+      const data = parseSource(customCreate, await body(request, 80_000));
+      const listed = listedMatch(data.name); if (listed) throw new HttpError(409, `${listed.name} is already on the list. Choose it under Source.`);
+      const same = await db().prepare('SELECT id, removed_at FROM custom_sources WHERE owner = ? AND name = ? COLLATE NOCASE').bind(user, data.name).first<{ id: string; removed_at: string | null }>();
+      if (same && !same.removed_at) throw new HttpError(409, `You already added ${data.name}.`);
+      // Adding a removed agent again brings it back with its old reports.
+      if (same) await db().prepare('UPDATE custom_sources SET removed_at = NULL, name = ?, icon = coalesce(?, icon) WHERE id = ?').bind(data.name, data.icon ?? null, same.id).run();
+      else {
+        const taken = new Set((await db().prepare('SELECT id FROM custom_sources').all<{ id: string }>()).results.map(r => r.id));
+        await db().prepare('INSERT INTO custom_sources (id, owner, name, icon, created_at) VALUES (?, ?, ?, ?, ?)').bind(customId(data.name, i => taken.has(i)), user, data.name, data.icon ?? null, new Date().toISOString()).run();
+      }
+      const sources = await customSources(user);
+      return json({ source: sources.find(s => s.name.toLowerCase() === data.name.toLowerCase()), sources }, 201);
+    }
+    if (route === 'sources' && id && (method === 'PATCH' || method === 'DELETE')) {
+      const found = await db().prepare('SELECT id FROM custom_sources WHERE id = ? AND owner = ? AND removed_at IS NULL').bind(id, user).first();
+      if (!found) throw new HttpError(404, 'That agent is not in your list.');
+      if (method === 'PATCH') {
+        const data = parseSource(customUpdate, await body(request, 80_000)); if (data.name === undefined && data.icon === undefined) throw new HttpError(400, 'Choose a change to save.');
+        if (data.name !== undefined) {
+          const listed = listedMatch(data.name); if (listed) throw new HttpError(409, `${listed.name} is already on the list.`);
+          if (await db().prepare('SELECT 1 FROM custom_sources WHERE owner = ? AND name = ? COLLATE NOCASE AND id != ?').bind(user, data.name, id).first()) throw new HttpError(409, `You already have an agent called ${data.name}.`);
+          await db().prepare('UPDATE custom_sources SET name = ? WHERE id = ?').bind(data.name, id).run();
+        }
+        if (data.icon !== undefined) await db().prepare('UPDATE custom_sources SET icon = ? WHERE id = ?').bind(data.icon, id).run();
+        return json({ sources: await customSources(user) });
+      }
+      const revoked = (await db().prepare('DELETE FROM agent_keys WHERE owner = ? AND source = ?').bind(user, id).run()).changes ?? 0;
+      const hasReports = await db().prepare('SELECT 1 FROM reports WHERE owner = ? AND source = ?').bind(user, id).first();
+      if (hasReports) await db().prepare('UPDATE custom_sources SET removed_at = ? WHERE id = ?').bind(new Date().toISOString(), id).run();
+      else await db().prepare('DELETE FROM custom_sources WHERE id = ?').bind(id).run();
+      return json({ removed: true, revoked, sources: await customSources(user) });
+    }
     if (route === 'attachments' && id && method === 'GET') {
       const file = await db().prepare('SELECT a.* FROM attachments a JOIN reports r ON r.id = a.report_id WHERE a.id = ? AND r.owner = ?').bind(id, user).first<{ object_key: string; name: string }>();
       if (!file) throw new HttpError(404, 'Attachment not found.');

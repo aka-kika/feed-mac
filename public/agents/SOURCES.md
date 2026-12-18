@@ -6,12 +6,12 @@ Local copies of official site icons, retrieved 2026-09-09. Trademarks belong to 
 - Claude: https://claude.ai/favicon.ico
 - GPT: https://chatgpt.com/cdn/assets/favicon-l4nq08hd.svg
 - Grok: https://grok.com/images/favicon.svg
-- Muse · Meta AI: https://www.meta.ai/favicon.ico
+- Muse: the app icon of Meta's Muse for Mac (/Applications/Muse.app, AppIcon.icns, version 18.0), cropped inside its tile to 96 px, added 2026-12-18.
 - Aka: owner-supplied tray-template@2x.png; rendered as a CSS mask for light/dark appearance.
 
 - Grok Bots: official Grok Bot listing https://play.google.com/store/apps/details?id=ai.x.grok.bot (icon retrieved 2026-09-09).
 
-- Goose: https://raw.githubusercontent.com/aaif-goose/goose/main/documentation/static/img/favicon.ico (official project, retrieved 2026-09-09). Muse icon retained only for historical attribution.
+- Goose: https://raw.githubusercontent.com/aaif-goose/goose/main/documentation/static/img/favicon.ico (official project, retrieved 2026-09-09).
 
 - MiniMax: https://agent.minimax.io/assets/logo/favicon_v2.png (MiniMax Agent / MiniMax Code official icon, retrieved 2026-09-12).
 

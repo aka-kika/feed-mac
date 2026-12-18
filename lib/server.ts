@@ -3,6 +3,7 @@ import { env, auth, door, notify, publicOrigin, readSources } from '../server/st
 import { publishSchema, type PublishInput } from './validation';
 import { KIND_SQL } from './kinds';
 import { reportBoxes } from './ticks';
+import { CUSTOM_PREFIX, SOURCES, type CustomSource } from './types';
 
 export class HttpError extends Error { constructor(public status: number, message: string) { super(message); } }
 export function db() { if (!env.DB) throw new HttpError(503, 'Storage is temporarily unavailable. Please try again.'); return env.DB; }
@@ -57,6 +58,16 @@ export async function agentSaved(key: Publisher) {
   const rows = await db().prepare(`SELECT ${AGENT_COLUMNS} FROM reports r WHERE r.owner = ? AND r.sample = 0 AND r.saved_at IS NOT NULL ORDER BY r.saved_at DESC, r.id DESC LIMIT 201`).bind(key.owner).all();
   return { reports: rows.results.slice(0, 200), more: rows.results.length > 200 };
 }
+export async function customSources(user: string): Promise<CustomSource[]> {
+  const rows = await db().prepare('SELECT id, name, icon, removed_at FROM custom_sources WHERE owner = ? ORDER BY name COLLATE NOCASE, id').bind(user).all<{ id: string; name: string; icon: string | null; removed_at: string | null }>();
+  return rows.results.map(({ removed_at, ...s }) => ({ ...s, removed: removed_at !== null }));
+}
+/** The name a source is shown by, or null when no key may be made for it: not on the list, and not a custom agent of this owner that is still there. */
+export async function connectableName(user: string, source: string) {
+  const listed = SOURCES.find(s => s.id === source); if (listed) return listed.name;
+  if (!source.startsWith(CUSTOM_PREFIX)) return null;
+  return (await db().prepare('SELECT name FROM custom_sources WHERE id = ? AND owner = ? AND removed_at IS NULL').bind(source, user).first<{ name: string }>())?.name ?? null;
+}
 export async function ownedReport(id: string, user: string) {
   const report = await db().prepare('SELECT * FROM reports WHERE id = ? AND owner = ?').bind(id, user).first();
   if (!report) throw new HttpError(404, 'Report not found.');
@@ -95,7 +106,10 @@ export async function publish(key: Publisher, raw: PublishInput) {
   // Only news pings the phone; automated reports arrive quietly.
   try { quiet = (await db().prepare(`SELECT ${KIND_SQL} AS kind FROM reports r WHERE r.id = ?`).bind(id).first<{ kind: string }>())?.kind === 'report'; } catch { console.error('Could not sort a saved report for its notification'); }
   logPublish(key, data.run_id, `created id=${id}${quiet ? ' quiet' : ''}`);
-  if (!quiet) notify({ title: `${key.source} · ${data.title}`, message: data.notify ?? data.routine, click: `${publicOrigin ?? ''}/?report=${id}` });
+  // A custom agent's id is made from its name at the time it was added, so the phone shows the name it has now.
+  let who = key.source;
+  if (!quiet && key.source.startsWith(CUSTOM_PREFIX)) { try { who = (await db().prepare('SELECT name FROM custom_sources WHERE id = ?').bind(key.source).first<{ name: string }>())?.name ?? who; } catch { /* the id will do */ } }
+  if (!quiet) notify({ title: `${who} · ${data.title}`, message: data.notify ?? data.routine, click: `${publicOrigin ?? ''}/?report=${id}` });
   return { id, duplicate: false };
 }
 // Reports are read on the tailnet origin; a publish that came in over a public HTTPS origin (Funnel) gets that origin back, loopback stays loopback.

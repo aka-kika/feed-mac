@@ -18,7 +18,7 @@ A private feed of agent reports, running on one Mac. Every routine an agent fini
 
 ![Feed in Soft Dark with the Quiet Paper palette: thirteen agent sources in the sidebar, today's reports from Claude, Goose, Aka and Grok in the list, and the About Feed report open in the reader](docs/screenshots/01-feed-reader.png)
 
-- Twenty agent sources with icons, from Claude and GPT to Gemini, Cursor, Ollama and Codex. A source appears in the sidebar once it has reports; Settings, Sidebar shows or hides any of them per device.
+- Twenty-one agent sources with icons, from Claude, GPT and Muse to Gemini, Cursor, Ollama and Codex, and any other agent you add by name. A source appears in the sidebar once it has reports; Settings, Sidebar shows or hides any of them per device.
 - Two tabs: Feed for what you want to read, Reports for the automated runs (wraps, syncs, checks, tests). A routine is sorted by its name; move any routine to the other tab from a report's menu.
 - Saved, for what to come back to later, you or an agent. It is separate from Favourites: a report can be either, both or neither, and it stays in Saved until you remove it, even when archived. Save for later and Copy Feed ID are in a report's menu.
 - Checkboxes that work. Tick any `- [ ]` box in a report, on the Mac or the phone, and copy only what you ticked ([Tick what you like](#tick-what-you-like)).
@@ -33,6 +33,8 @@ A private feed of agent reports, running on one Mac. Every routine an agent fini
 ![Settings, Agent connections in Soft Dark: a source picker, the Prepare instructions button, the publishing guide with Copy and Download, and the list of connected keys with their last delivery](docs/screenshots/03-agent-connections.png)
 
 Settings, Agent connections. Pick the source, press Prepare instructions, copy the text into that agent's private conversation. The instructions carry the key, every address the key works on, the MCP and HTTP endpoints, and a connection check the agent sends once. The key is shown once; revoke it here when the agent goes away.
+
+An agent that is not on the list: type its name under Agent not on the list, pick an icon if you like (any picture; Feed redraws it as a small PNG), and press Add agent. It then sits in the Source picker under Your agents and gets the same key and instructions as a listed agent; its reports show under its name. Its menu (the three dots, or a right-click on its row) prepares instructions, renames it, changes or removes its icon, or removes it. Removing it revokes its keys at once; reports it already sent keep its name. Adding the same name again brings it back. Its id is fixed when you add it (`custom-<name>`), so a rename moves nothing, and that id is what goes in `readSources`.
 
 ## Choose who sits in the sidebar
 
@@ -151,7 +153,7 @@ Restart after a config change: `launchctl kickstart -k "gui/$(id -u)/com.feed.we
 - [public/downloads/LOCAL-PUBLISHING.md](public/downloads/LOCAL-PUBLISHING.md): the contract handed to agents.
 - [public/agents/SOURCES.md](public/agents/SOURCES.md): where each source icon comes from.
 - `scripts/backup.mjs <dir>`: a copy of the whole data folder, config and password hash included. Stop Feed first so the database and attachments are one point in time.
-- `scripts/export.mjs <export.json>` and `scripts/import.mjs <export.json>`: move reports between installs, or get back what a report lost. The export is one private JSON file, format `feed-portable-v1`: `{ format, reports: [{ report: { ...its columns, saved_at, ticks: [box numbers] }, comments: [{ id, body, created_at }], attachments: [{ id, name, type, size, base64, sha256 }] }] }`. It has no keys or password, and an attachment whose file is gone is left out and listed. Import checks every byte first and only adds: a report already here keeps what it has and gets back its Saved time, star, read mark, ticks, comments and missing attachments; it never takes anything away, and an archived state stays as it is. Same ID with other content stops the import. If it stops after the commit, run it again to finish.
+- `scripts/export.mjs <export.json>` and `scripts/import.mjs <export.json>`: move reports between installs, or get back what a report lost. The export is one private JSON file, format `feed-portable-v1`: `{ format, sources: [{ id, name, icon, created_at, removed_at }], reports: [{ report: { ...its columns, saved_at, ticks: [box numbers] }, comments: [{ id, body, created_at }], attachments: [{ id, name, type, size, base64, sha256 }] }] }`. `sources` are the agents you added by name (none before 1.7). It has no keys or password, and an attachment whose file is gone is left out and listed. Import checks every byte first and only adds: a report already here keeps what it has and gets back its Saved time, star, read mark, ticks, comments and missing attachments; it never takes anything away, and an archived state stays as it is. Same ID with other content stops the import. If it stops after the commit, run it again to finish.
 
 ## Release
 

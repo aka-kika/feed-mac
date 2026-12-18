@@ -62,3 +62,18 @@
 .palette-details{margin-top:28px;border:1px solid var(--line);border-radius:9px}.palette-details summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;font-size:.9rem}.palette-details summary::-webkit-details-marker{display:none}.palette-details summary .palette-heading{margin:0;font-size:.9rem;font-weight:600}.palette-current{display:inline-flex;align-items:center;gap:9px;font-size:.8rem;color:var(--muted)}.palette-details[open] summary{border-bottom:1px solid var(--line)}.palette-details .palette-options{margin:12px 14px 14px}
 .guide-actions{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.guide-copy,.guide-actions a{display:inline-flex;align-items:center;gap:6px;font-size:.82rem;font-weight:550;color:var(--accent-strong);padding:0}.guide-copy:hover,.guide-actions a:hover{text-decoration:underline}
 
+.custom-agents{margin-top:24px}
+.custom-agents h4{margin:0 0 8px;font-size:.9rem;font-weight:600}
+.custom-agents>p{font-size:.81rem;line-height:1.65;color:var(--muted);margin-bottom:12px}
+.custom-add{display:flex;gap:8px;align-items:center;position:relative}
+.custom-add input,.custom-rename input{flex:1;min-width:0;min-height:40px;border:1px solid var(--line);padding:8px 10px;background:var(--input);color:var(--text);font-size:.85rem}
+.custom-add input::placeholder{color:var(--muted)}
+.custom-icon-pick{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;flex:0 0 40px;border:1px dashed var(--line);color:var(--muted);background:var(--input)}
+.custom-icon-pick img{width:20px;height:20px;border-radius:5px}
+.custom-icon-clear{position:absolute;left:31px;top:-5px;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--muted);display:inline-flex;align-items:center;justify-content:center}
+.custom-list{margin-top:12px}
+.custom-row{display:flex;align-items:center;gap:12px;min-height:50px;padding:5px 0 5px 2px;border-top:1px solid var(--line)}
+.custom-rename{flex:1;min-width:0;display:flex}
+.action-menu.at-pointer{position:fixed;right:auto}
+.action-menu button.danger{color:var(--danger)}
+.agent-icon.custom img{border-radius:inherit}

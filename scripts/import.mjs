@@ -21,6 +21,9 @@ const seen=new Set();for(const {report:r,comments,attachments} of input.reports)
  for(const c of comments)if(!id(c.id)||typeof c.body!=='string'||typeof c.created_at!=='string')throw Error('Invalid comment');
  for(const a of attachments){if(!id(a.id)||typeof a.name!=='string'||typeof a.type!=='string'||typeof a.base64!=='string')throw Error('Invalid attachment');const b=Buffer.from(a.base64,'base64');if(b.length!==a.size||hash(b)!==a.sha256)throw Error('Attachment checksum mismatch');}
 }
+// Custom agents (exports from before 1.7 have none). Only their names and icons come back, never keys. An id or a name already here keeps what it has.
+const sources=input.sources??[];if(!Array.isArray(sources))throw Error('Invalid custom agents');
+for(const c of sources){if(typeof c?.id!=='string'||!/^custom-[a-z0-9-]{1,48}$/.test(c.id)||typeof c.name!=='string'||!c.name.trim()||c.name.length>40||typeof c.created_at!=='string'||(c.icon!==null&&(typeof c.icon!=='string'||!c.icon.startsWith('data:image/png;base64,')||c.icon.length>60000))||(c.removed_at!==null&&typeof c.removed_at!=='string'))throw Error('Invalid custom agent');}
 // Restoring only adds. A report still here keeps what it has and gets back what it lost: its Saved time, star, read mark, ticks, comments and attachments.
 const place=(r,a)=>{
  const p=join(dataDir,'attachments',r.id,a.id);
@@ -29,6 +32,7 @@ const place=(r,a)=>{
 };
 sql.exec('BEGIN IMMEDIATE');
 try{
+ let agents=0;for(const c of sources)agents+=sql.prepare('INSERT OR IGNORE INTO custom_sources (id,owner,name,icon,created_at,removed_at) VALUES (?,?,?,?,?,?)').run(c.id,'local-owner',c.name.trim(),c.icon,c.created_at,c.removed_at).changes;
  for(const {report:r,comments,attachments} of input.reports){
   const existing=sql.prepare('SELECT * FROM reports WHERE id=?').get(r.id);
   if(existing){
@@ -59,7 +63,7 @@ try{
  // Files take their final names after the commit. A crash in between leaves a row without its file, and running the import again puts the file back.
  sql.exec('COMMIT');committed=true;
  for(const p of staged)renameSync(p+'.import',p);
- console.log(JSON.stringify({imported:added,already_present:skipped,filled,total:sql.prepare('SELECT count(*) n FROM reports').get().n}));
+ console.log(JSON.stringify({imported:added,already_present:skipped,filled,custom_agents:agents,total:sql.prepare('SELECT count(*) n FROM reports').get().n}));
 }catch(e){
  if(committed)throw Error(`The reports are in, but an attachment file could not be put in place (${e.message}). Run the same import again to finish.`);
  sql.exec('ROLLBACK');for(const p of staged)rmSync(p+'.import',{force:true});throw e;

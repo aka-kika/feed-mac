@@ -169,7 +169,7 @@ try{
   old.prepare("INSERT INTO reports (id,owner,source,run_id,routine,title,markdown,payload_hash,published_at,received_at,favourite) VALUES (?,'local-owner','aka','old-run','Old routine','Old report','Old body','hash',?,?,1)").run(oldId,now,now);
   old.prepare("INSERT INTO comments (id,report_id,owner,body,created_at) VALUES (?,?,'local-owner','Old comment',?)").run(randomUUID(),oldId,now);old.close();
   const opened=()=>{const run=spawnSync(process.execPath,['--input-type=module','-e',"import {sql} from './server/storage.mjs';console.log(JSON.stringify({r:sql.prepare('SELECT * FROM reports').all(),c:sql.prepare('SELECT count(*) n FROM comments').get().n,m:sql.prepare('SELECT count(*) n FROM migrations').get().n}))"],{env:{...process.env,FEED_DATA_DIR:oldData},encoding:'utf8'});assert.equal(run.status,0,run.stderr);return JSON.parse(run.stdout)};
-  const after=opened();assert.equal(after.m,5);assert.equal(after.c,1);assert.equal(after.r.length,1);assert.equal(after.r[0].markdown,'Old body');assert.equal(after.r[0].favourite,1);assert.equal(after.r[0].saved_at,null);
+  const after=opened();assert.equal(after.m,6);assert.equal(after.c,1);assert.equal(after.r.length,1);assert.equal(after.r[0].markdown,'Old body');assert.equal(after.r[0].favourite,1);assert.equal(after.r[0].saved_at,null);
   const backups=readdirSync(join(oldData,'backups'));assert.equal(backups.length,1);assert.match(backups[0],/^feed-before-0003_saved-\d+\.sqlite$/);
   const copy=new DatabaseSync(join(oldData,'backups',backups[0]),{readOnly:true});assert.equal(copy.prepare('SELECT markdown FROM reports').get().markdown,'Old body');assert.ok(!copy.prepare('PRAGMA table_info(reports)').all().some(c=>c.name==='saved_at'),'the backup is from before the change');copy.close();
   opened();assert.equal(readdirSync(join(oldData,'backups')).length,1);
@@ -271,6 +271,38 @@ try{
  const outside=await toolCall('publish.example.test',readKey.token,'publish_report',{run_id:'public-door',routine:'Public door',title:'From outside',markdown:'Published from outside'});assert.ok(JSON.parse(JSON.parse(outside.text).result.content[0].text).id);
  // Revoking stops reading.
  assert.equal((await req('/api/keys/'+readKey.key.id,'DELETE',null,owner)).status,200);assert.equal((await toolCall(reader,readKey.token,'list_saved')).status,401);
+ // Muse is on the list, with the icon of its own Mac app.
+ assert.ok(SOURCES.some(s=>s.id==='muse'&&s.name==='Muse'));assert.equal((await req('/agents/muse.png','GET',null,owner)).status,200);
+ // An agent not on the list: the owner adds it by name and gets the same key and instructions as a listed one.
+ const png='data:image/png;base64,'+readFileSync('public/agents/muse.png').toString('base64');
+ assert.equal((await req('/api/sources','POST',{name:'Lumen'},{...owner,Origin:'https://evil.test'})).status,403);
+ assert.equal((await req('/api/sources','POST',{name:'Lumen'})).status,401);assert.equal((await req('/api/sources','GET',null,{Authorization:'Bearer '+key.token})).status,401,'a key cannot list or add agents');
+ assert.equal(await rawStatus('/api/sources','publish.example.test',owner),404);
+ assert.equal((await req('/api/sources','POST',{name:'muse'},owner)).status,409,'a listed agent is picked from the list');
+ assert.equal((await req('/api/sources','POST',{name:'  '},owner)).status,400);assert.equal((await req('/api/sources','POST',{name:'x'.repeat(41)},owner)).status,400);
+ assert.equal((await req('/api/sources','POST',{name:'Svg',icon:'data:image/svg+xml;base64,PHN2Zz4='},owner)).status,400,'only a PNG icon');
+ const lumen=(await(await req('/api/sources','POST',{name:'Lumen Bot',icon:png},owner)).json()).source;assert.equal(lumen.id,'custom-lumen-bot');assert.equal(lumen.icon,png);
+ assert.equal((await req('/api/sources','POST',{name:'lumen bot'},owner)).status,409,'once per name');
+ const plain=(await(await req('/api/sources','POST',{name:'Ünïcode Agent'},owner)).json()).source;assert.equal(plain.id,'custom-unicode-agent');assert.equal(plain.icon,null);
+ const lumenKey=await(await req('/api/keys','POST',{source:lumen.id,label:'Lumen Bot'},owner)).json();
+ assert.ok(lumenKey.instructions.startsWith('Connect to my private Feed as Lumen Bot.'));assert.ok(lumenKey.instructions.includes('https://publish.example.test/api/mcp/'+lumenKey.token));assert.ok(lumenKey.instructions.includes('"title": "Lumen Bot is connected"'));
+ const lumenAgent={Authorization:'Bearer '+lumenKey.token};
+ const lumenReport=await(await req('/api/publish','POST',{run_id:'lumen-1',routine:'Lumen digest',title:'From Lumen',markdown:'Hello'},lumenAgent)).json();
+ assert.equal((await(await req('/api/reports/'+lumenReport.id,'GET',null,owner)).json()).report.source,lumen.id);
+ const byLumen=await(await req('/api/reports?source='+lumen.id,'GET',null,owner)).json();assert.deepEqual(byLumen.reports.map(x=>x.title),['From Lumen']);assert.deepEqual(byLumen.sources.map(s=>s.name),['Lumen Bot','Ünïcode Agent'],'the list carries the custom agents');
+ // Renaming keeps the id, the key and the reports; a listed name or another custom agent's name is refused.
+ assert.equal((await req('/api/sources/'+lumen.id,'PATCH',{name:'Claude'},owner)).status,409);assert.equal((await req('/api/sources/'+lumen.id,'PATCH',{name:'Ünïcode agent'},owner)).status,409);
+ assert.equal((await req('/api/sources/'+lumen.id,'PATCH',{name:'Lumen',icon:null},owner)).status,200);
+ const mine=async()=>(await(await req('/api/sources','GET',null,owner)).json()).sources.find(s=>s.id===lumen.id);
+ assert.deepEqual(await mine(),{id:lumen.id,name:'Lumen',icon:null,removed:false});
+ assert.equal((await req('/api/publish','POST',{run_id:'lumen-2',routine:'Lumen digest',title:'Still Lumen',markdown:'Again'},lumenAgent)).status,201,'a rename keeps the key');
+ // Removing one revokes its keys at once; its reports keep its name. No key can be made for it, and adding the name again brings it back.
+ assert.equal((await(await req('/api/sources/'+lumen.id,'DELETE',null,owner)).json()).revoked,1);
+ assert.equal((await req('/api/publish','POST',{run_id:'lumen-3',routine:'Lumen digest',title:'Gone',markdown:'x'},lumenAgent)).status,401);
+ assert.equal((await req('/api/keys','POST',{source:lumen.id,label:'Lumen'},owner)).status,400);assert.equal((await req('/api/keys','POST',{source:'custom-never-added',label:'X'},owner)).status,400);
+ assert.deepEqual(await mine(),{id:lumen.id,name:'Lumen',icon:null,removed:true});assert.equal((await req('/api/sources/'+lumen.id,'PATCH',{name:'Other'},owner)).status,404);
+ assert.equal((await req('/api/sources/'+plain.id,'DELETE',null,owner)).status,200);assert.ok(!(await(await req('/api/sources','GET',null,owner)).json()).sources.some(s=>s.id===plain.id),'one without reports is gone');
+ const back=await req('/api/sources','POST',{name:'LUMEN'},owner);assert.equal(back.status,201);assert.equal((await back.json()).source.id,lumen.id,'added again, with its old reports');
  await stop();
  const migration=mkdtempSync(join(tmpdir(),'feed-import-test-'));
  try{
@@ -299,8 +331,13 @@ try{
   // The exporter is the other half: everything comes back in an empty install, and the file refuses to overwrite.
   const exported=join(migration,'whole.json'),exporter=spawnSync(process.execPath,['scripts/export.mjs',exported],{env:{...process.env,FEED_DATA_DIR:join(migration,'data')},encoding:'utf8'});assert.equal(exporter.status,0,exporter.stderr);assert.deepEqual(JSON.parse(exporter.stdout).missing_attachments,[]);
   assert.notEqual(spawnSync(process.execPath,['scripts/export.mjs',exported],{env:{...process.env,FEED_DATA_DIR:join(migration,'data')},encoding:'utf8'}).status,0,'never overwrites');
+  // Custom agents travel with an export, names and icons only, never a key; an import adds them once.
+  const whole=join(migration,'main.json'),mainExport=spawnSync(process.execPath,['scripts/export.mjs',whole],{env:{...process.env,FEED_DATA_DIR:data},encoding:'utf8'});assert.equal(mainExport.status,0,mainExport.stderr);assert.equal(JSON.parse(mainExport.stdout).custom_agents,1);
+  const carried=readFileSync(whole,'utf8');assert.deepEqual(JSON.parse(carried).sources.map(s=>[s.id,s.name,s.removed_at]),[[lumen.id,'LUMEN',null]]);assert.ok(!carried.includes(lumenKey.token)&&!carried.includes(key.token),'no keys');
+  const agentsDir=join(migration,'agents');for(const n of [1,0]){const run=importRun(whole,agentsDir);assert.equal(run.status,0,run.stderr);assert.equal(JSON.parse(run.stdout).custom_agents,n);}
+  const agentsDb=new DatabaseSync(join(agentsDir,'feed.sqlite'),{readOnly:true});assert.deepEqual(agentsDb.prepare('SELECT id,name FROM custom_sources').all().map(r=>({...r})),[{id:lumen.id,name:'LUMEN'}]);assert.equal(agentsDb.prepare('SELECT count(*) n FROM agent_keys').get().n,0);agentsDb.close();
   const fresh=join(migration,'fresh'),roundTrip=importRun(exported,fresh);assert.equal(roundTrip.status,0,roundTrip.stderr);const freshDb=new DatabaseSync(join(fresh,'feed.sqlite'),{readOnly:true});assert.equal(freshDb.prepare('SELECT saved_at FROM reports WHERE id=?').get(report.id).saved_at,savedAgain);assert.deepEqual(freshDb.prepare('SELECT box FROM report_ticks WHERE report_id=? ORDER BY box').all(report.id).map(t=>t.box),[1,3]);assert.equal(freshDb.prepare('SELECT count(*) n FROM comments').get().n,2);freshDb.close();assert.equal(readFileSync(join(fresh,'attachments',report.id,lostFile),'utf8'),'second attachment');
   backup.reports[0].attachments[0].sha256='invalid';writeFileSync(fixture,JSON.stringify(backup));const invalid=spawnSync(process.execPath,['scripts/import.mjs',fixture],{env:{...process.env,FEED_DATA_DIR:join(migration,'data')},encoding:'utf8'});assert.notEqual(invalid.status,0);
  }finally{rmSync(migration,{recursive:true,force:true})}
- console.log('PASS: login, forged identity denial, CSRF, static UI, publish-only keys for every source, instructions with origins and limits, full Markdown + attachment, retry deduplication/conflict, comments/archive, Saved separate from favourites, ticks stored apart from the report, HTTP MCP, read tools off by default and only on their own loopback door, comments and ticks only with one opened report, public door publish-only, restart persistence, upgrade with backup, export and restore that only adds, checksum rejection.');
+ console.log('PASS: login, forged identity denial, CSRF, static UI, publish-only keys for every source, custom agents added, renamed and removed with their keys, instructions with origins and limits, full Markdown + attachment, retry deduplication/conflict, comments/archive, Saved separate from favourites, ticks stored apart from the report, HTTP MCP, read tools off by default and only on their own loopback door, comments and ticks only with one opened report, public door publish-only, restart persistence, upgrade with backup, export and restore that only adds, checksum rejection.');
 }finally{if(child)await stop();rmSync(data,{recursive:true,force:true})}

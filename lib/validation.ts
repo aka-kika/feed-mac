@@ -1,6 +1,4 @@
 import { z } from 'zod';
-import { SOURCE_IDS } from './types';
-export const sourceSchema = z.enum(SOURCE_IDS);
 export const publishShape = {
   run_id: z.string().trim().min(1).max(160),
   routine: z.string().trim().min(1).max(160),
