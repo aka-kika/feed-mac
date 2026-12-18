@@ -8,7 +8,7 @@
 <img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black">
 <img alt="SQLite" src="https://img.shields.io/badge/data-SQLite%20%2B%20files-555555">
 <img alt="MCP server" src="https://img.shields.io/badge/MCP-publish%20and%20read-6E56CF">
-<img alt="Version" src="https://img.shields.io/badge/release-1.6.1-blue">
+<img alt="Version" src="https://img.shields.io/badge/release-1.7.0-blue">
 <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-green">
 </p>
 
@@ -48,7 +48,7 @@ A source shows up on its own after its first report. Switch one off to hide it, 
 <!-- SF Symbol: paintpalette -->
 ![Settings, Appearance in Soft Dark: Light, Soft Dark and System previews, the collapsed colour palette row showing Quiet Paper, and the Feed line](docs/screenshots/04-settings-appearance.png)
 
-Light, Soft Dark or System, and eight colour palettes behind one collapsed row so the panel stays short. All of it is saved per device. The About tab holds the version and the links.
+Light, Soft Dark or System, and eight colour palettes behind one collapsed row so the panel stays short. All of it is saved per device. The About tab holds the version, the links and What's new. After an update, What's new opens once on each device that used Feed before, with that version's notes.
 
 ![Settings, About in Soft Dark: the round Feed icon, the name and version, the one line, round buttons for X, GitHub and akakika.com, and Made by Kika](docs/screenshots/05-about.png)
 
@@ -158,7 +158,7 @@ Restart after a config change: `launchctl kickstart -k "gui/$(id -u)/com.feed.we
 ## Release
 
 <!-- SF Symbol: shippingbox -->
-Bump `version` in `package.json`, `npm run build`, `npm test`, refresh `SHA256SUMS` (`git ls-files | grep -v SHA256SUMS | xargs shasum -a 256 > SHA256SUMS`), commit, tag. The icons are drawn from `docs/icon/` by `scripts/make-icons.sh`. The built `dist/` and `server/routes.mjs` are committed on purpose so an install never needs a build step. A pre-commit hook (`.githooks/`, enable with `git config core.hooksPath .githooks`) strips generator metadata from every staged image and stamps the author credit; third-party agent marks are left alone.
+Bump `version` in `package.json`, write `docs/release-notes/<version>.md` (the build puts it in the app as What's new, without the line above its first heading), `npm run build`, `npm test`, refresh `SHA256SUMS` (`git ls-files | grep -v SHA256SUMS | xargs shasum -a 256 > SHA256SUMS`), commit, tag. The icons are drawn from `docs/icon/` by `scripts/make-icons.sh`. The built `dist/` and `server/routes.mjs` are committed on purpose so an install never needs a build step. A pre-commit hook (`.githooks/`, enable with `git config core.hooksPath .githooks`) strips generator metadata from every staged image and stamps the author credit; third-party agent marks are left alone.
 
 ## Contributing
 

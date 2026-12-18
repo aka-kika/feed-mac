@@ -24,9 +24,9 @@ async function iconFrom(file: File) {
 }
 
 export type SettingsTab = 'appearance' | 'sources' | 'agents' | 'about';
-type Props = { palette: Palette; setPalette: (palette: Palette) => void; theme: Theme; setTheme: (theme: Theme) => void; onClose: () => void; initialTab?: SettingsTab; sourcePrefs: SourcePrefs; setSourcePref: (id: string, shown: boolean | null) => void; activeSources: Set<string>; customSources: CustomSource[]; setCustomSources: (list: CustomSource[]) => void };
+type Props = { palette: Palette; setPalette: (palette: Palette) => void; theme: Theme; setTheme: (theme: Theme) => void; onClose: () => void; initialTab?: SettingsTab; sourcePrefs: SourcePrefs; setSourcePref: (id: string, shown: boolean | null) => void; activeSources: Set<string>; customSources: CustomSource[]; setCustomSources: (list: CustomSource[]) => void; onWhatsNew: () => void };
 
-export default function Settings({ palette, setPalette, theme, setTheme, onClose, initialTab = 'appearance', sourcePrefs, setSourcePref, activeSources, customSources, setCustomSources }: Props) {
+export default function Settings({ palette, setPalette, theme, setTheme, onClose, initialTab = 'appearance', sourcePrefs, setSourcePref, activeSources, customSources, setCustomSources, onWhatsNew }: Props) {
   const [tab, setTab] = useState<SettingsTab>(initialTab);
   const [keys, setKeys] = useState<AgentKey[]>([]), [source, setSource] = useState<string>('claude');
   const [instructions, setInstructions] = useState(''), [showInstructions, setShowInstructions] = useState(false), [busy, setBusy] = useState(false), [copied, setCopied] = useState(false), [loadError, setLoadError] = useState('');
@@ -79,7 +79,7 @@ export default function Settings({ palette, setPalette, theme, setTheme, onClose
       <div className="source-toggles" role="list">{[...SOURCES, ...customSources.filter(s => !s.removed || activeSources.has(s.id))].map(s => { const pref = sourcePrefs[s.id]; const shown = pref ?? activeSources.has(s.id); const state = pref === undefined ? (shown ? 'Automatic, has reports' : 'Automatic, no reports yet') : pref ? 'Always shown' : 'Hidden'; return <div className="source-toggle" role="listitem" key={s.id}><AgentIcon source={s.id}/><div className="source-text"><strong>{s.name}</strong><small>{state}</small></div><button type="button" role="switch" className="switch" aria-checked={shown} aria-label={`${shown ? 'Hide' : 'Show'} ${s.name} in the sidebar`} onClick={() => setSourcePref(s.id, !shown)}/></div>; })}</div>
       {overrides > 0 && <button type="button" className="sources-reset" onClick={() => { for (const id of Object.keys(sourcePrefs)) setSourcePref(id, null); }}>Back to automatic for every source</button>}
       <p className="settings-note">To connect a new agent, open Agent connections and prepare its instructions. Its reports place it in the sidebar automatically.</p></section>
-    : tab === 'about' ? <About/>
+    : tab === 'about' ? <About onWhatsNew={onWhatsNew}/>
     : <section className="connections">
       <h3>A home for every routine.</h3><p className="muted">Choose an agent and copy everything it needs to connect. Paste the instructions into that agent’s private conversation.</p>
       {loadError && <p role="alert" className="inline-error">{loadError}</p>}

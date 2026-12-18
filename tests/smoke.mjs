@@ -60,6 +60,8 @@ try{
  assert.equal((await req('/login','GET',null,owner)).headers.get('location'),'/','signed in, the sign-in page moves on');assert.equal((await req('/login?next='+wantedNext,'GET',null,owner)).headers.get('location'),wantedPath);
  assert.equal((await req('/','GET',null,owner)).status,200);
  const bundle=await req('/assets/app.js','GET',null,owner);assert.equal(bundle.status,200);
+ // What's new: the bundle carries this version's release notes, without the install line above the first heading.
+ {const {version}=JSON.parse(readFileSync('package.json','utf8')),notesFile=`docs/release-notes/${version}.md`;if(existsSync(notesFile)){const js=readFileSync('dist/assets/app.js','utf8'),first=readFileSync(notesFile,'utf8').split('\n').find(l=>l.startsWith('- '));assert.ok(js.includes(JSON.stringify(first).slice(1,40)),'the notes are in the app');assert.ok(!js.includes('Update an install:'),'without the install line');}}
  // Static files are kept by the browser and checked each time, so a reload costs one small request. Still behind the session, and the API is never kept.
  const tag=bundle.headers.get('etag');assert.ok(tag,'has an ETag');assert.equal(bundle.headers.get('cache-control'),'private, no-cache');
  const unchanged=await req('/assets/app.js','GET',null,{...owner,'If-None-Match':tag});assert.equal(unchanged.status,304);assert.equal((await unchanged.text()).length,0);assert.equal(unchanged.headers.get('etag'),tag);

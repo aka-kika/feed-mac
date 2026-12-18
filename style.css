@@ -77,3 +77,10 @@
 .action-menu.at-pointer{position:fixed;right:auto}
 .action-menu button.danger{color:var(--danger)}
 .agent-icon.custom img{border-radius:inherit}
+.about-whats-new{display:inline-flex;align-items:center;gap:6px;margin-top:16px;padding:0;font-size:.82rem;font-weight:550;color:var(--accent-strong)}
+.about-whats-new:hover{text-decoration:underline}
+.whats-new-notes{font-size:.9rem}
+.whats-new-notes h2{font-size:.95rem;margin:4px 0 12px}
+.whats-new-notes ul{margin:0;padding-left:1.1em}
+.whats-new-notes li{margin:0 0 10px;line-height:1.6}
+.whats-new-actions{display:flex;justify-content:flex-end;margin-top:22px}

@@ -8,6 +8,8 @@ import AgentIcon from './AgentIcon';
 import { validPalette, type Palette } from '@/lib/palettes';
 import Settings, { type SettingsTab } from './Settings';
 import Modal from './Modal';
+import WhatsNew from './WhatsNew';
+import { markWhatsNewSeen, shouldShowWhatsNew } from '@/lib/whats-new';
 import type { Kind } from '@/lib/kinds';
 
 type Counts = { total: number; unread: number; unread_news: number; unread_reports: number };
@@ -27,12 +29,13 @@ export default function Feed() {
   const [loading, setLoading] = useState(true), [reading, setReading] = useState(false), [moreLoading, setMoreLoading] = useState(false), [error, setError] = useState('');
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('appearance');
   const [sourcePrefs, setSourcePrefs] = useState<SourcePrefs>({});
+  const [whatsNew, setWhatsNew] = useState(false);
   const [sidebar, setSidebar] = useState(false), [settings, setSettings] = useState(false), [search, setSearch] = useState(false), [searchDraft, setSearchDraft] = useState('');
   const selectionVersion = useRef(0), firstLoad = useRef(true), listVersion = useRef(0), moreInFlight = useRef(false);
   const selectedRef = useRef(selected); selectedRef.current = selected;
   const showError = useCallback((message: string) => setError(message), []);
 
-  useEffect(() => { try { const savedPalette = localStorage.getItem('feed-palette'); if (validPalette(savedPalette)) setPalette(savedPalette); const saved = localStorage.getItem('feed-theme'); if (saved === 'light' || saved === 'soft-dark' || saved === 'system') updateTheme(saved); const prefs = JSON.parse(localStorage.getItem('feed-sources') || '{}'); if (prefs && typeof prefs === 'object') setSourcePrefs(Object.fromEntries(Object.entries(prefs).filter(([, v]) => typeof v === 'boolean')) as SourcePrefs); } catch {} setReady(true); if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {}); }, []);
+  useEffect(() => { if (shouldShowWhatsNew()) setWhatsNew(true); try { const savedPalette = localStorage.getItem('feed-palette'); if (validPalette(savedPalette)) setPalette(savedPalette); const saved = localStorage.getItem('feed-theme'); if (saved === 'light' || saved === 'soft-dark' || saved === 'system') updateTheme(saved); const prefs = JSON.parse(localStorage.getItem('feed-sources') || '{}'); if (prefs && typeof prefs === 'object') setSourcePrefs(Object.fromEntries(Object.entries(prefs).filter(([, v]) => typeof v === 'boolean')) as SourcePrefs); } catch {} setReady(true); if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {}); }, []);
   useEffect(() => {
     if (!ready) return;
     const media = matchMedia('(prefers-color-scheme: dark)');
@@ -135,7 +138,8 @@ export default function Feed() {
     </section>
     {selected ? <Reader key={selected.id} report={selected} comments={comments} setComments={updateComments} onBack={back} onChange={changeReport} onMove={moveRoutine} showError={showError} focus={focus} onToggleFocus={() => setFocus(v => !v)}/> : <section className="reader reader-placeholder"><button className="back-button" onClick={back}><ArrowRight size={18}/>Feed</button><div>{reading ? <><span className="loading-dot"/><p>Opening report…</p></> : <><div className="empty-glyph"><List size={28} strokeWidth={1.3}/></div><h2>A little space to catch up.</h2><p>Choose a report and settle in.</p><span className="keyboard-hint"><kbd>⌘</kbd> <kbd>K</kbd> to find something</span></>}</div></section>}
     {error && <div className="error-toast" role="alert"><p>{error}</p><button className="icon-button" aria-label="Dismiss error" onClick={() => setError('')}><X size={17}/></button></div>}
-    {settings && <Settings palette={palette} setPalette={setPalette} initialTab={settingsTab} theme={theme} setTheme={setTheme} onClose={() => setSettings(false)} sourcePrefs={sourcePrefs} setSourcePref={setSourcePref} activeSources={activeSources} customSources={customSources} setCustomSources={sources => setList(l => ({ ...l, sources }))}/>}
+    {settings && <Settings palette={palette} setPalette={setPalette} initialTab={settingsTab} theme={theme} setTheme={setTheme} onClose={() => setSettings(false)} sourcePrefs={sourcePrefs} setSourcePref={setSourcePref} activeSources={activeSources} customSources={customSources} setCustomSources={sources => setList(l => ({ ...l, sources }))} onWhatsNew={() => { setSettings(false); setWhatsNew(true); }}/>}
+    {whatsNew && <WhatsNew onClose={() => { markWhatsNewSeen(); setWhatsNew(false); }}/>}
     {search && <Modal title="Search reports" className="search-modal" onClose={() => setSearch(false)}><form onSubmit={e => { e.preventDefault(); setQuery(searchDraft.trim()); setSource(''); setRoutine(''); setView('feed'); setSearch(false); if (matchMedia('(max-width: 759px)').matches) close(); }}><label className="search-field"><Search size={21}/><input autoFocus value={searchDraft} onChange={e => setSearchDraft(e.target.value)} placeholder="Titles, content, routines…" aria-label="Search query" maxLength={200}/></label><div className="search-footer"><span>Search across all your agents.</span><button className="primary-button" type="submit">Search <ArrowRight size={16}/></button></div></form></Modal>}
   </main>;
 }
