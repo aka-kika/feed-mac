@@ -1,24 +1,23 @@
 #!/bin/bash
-# Draws every Feed icon from the sources in docs/icon/. Needs rsvg-convert and magick (Homebrew).
-# feed-roll.svg       the receipt, transparent around its shape: 192, 512, 1024, About
-# feed-roll-32.svg    fewer teeth, thicker lines: 32 px, favicon.svg, favicon.ico
-# feed-roll-16.svg    the same on a 16 px grid
-# feed-roll-tile.svg  solid, no transparency: apple touch icon (iOS fills transparency with black), maskable (what Safari puts in the Mac Dock)
+# Draws every Feed icon from the pictures in docs/icon/. Needs magick (Homebrew).
+# feed-tray-1024.png  the wooden file tray, transparent corners: 192 (About), 512, README
+# feed-tray-16/32/64  the same tray drawn for small sizes: favicon.ico and the 32 px tab icon
+# Solid tiles (apple touch icon, maskable) sit on the tray's own wood colour: iOS fills transparency with black,
+# and Safari puts the maskable one in the Mac Dock under its own rounded mask.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-src=docs/icon out=public/icons
-draw(){ rsvg-convert -w "$2" -h "$2" "$src/$1.svg" -o "$3"; }
-solid(){ rsvg-convert -w "$2" -h "$2" "$src/$1.svg" | magick png:- -alpha off "PNG24:$3"; }
-tmp=$(mktemp -d); trap 'find "$tmp" -type f -delete; rmdir "$tmp"' EXIT
+src=docs/icon out=public/icons wood='#8C4819'
+big="$src/feed-tray-1024.png"
+size(){ magick "$big" -filter Lanczos -resize "$1x$1" -strip "$2"; }
+solid(){ magick "$big" -filter Lanczos -resize "$1x$1" -background "$wood" -alpha remove -alpha off -strip "PNG24:$2"; }
 
-draw feed-roll-32 32 "$out/feed-v3-32.png"
-for s in 192 512 1024; do draw feed-roll "$s" "$out/feed-v3-$s.png"; done
-solid feed-roll-tile 180 "$out/feed-v3-180.png"
-solid feed-roll-tile 512 "$out/feed-v3-maskable-512.png"
-cp "$src/feed-roll-32.svg" public/favicon.svg
-draw feed-roll-16 16 "$tmp/16.png"; draw feed-roll-32 32 "$tmp/32.png"; draw feed-roll-32 48 "$tmp/48.png"
-magick "$tmp/16.png" "$tmp/32.png" "$tmp/48.png" public/favicon.ico
+cp "$src/feed-tray-32.png" "$out/feed-v4-32.png"
+for s in 192 512; do size "$s" "$out/feed-v4-$s.png"; done
+solid 180 "$out/feed-v4-180.png"
+solid 512 "$out/feed-v4-maskable-512.png"
+magick "$src/feed-tray-16.png" "$src/feed-tray-32.png" \( "$src/feed-tray-64.png" -filter Lanczos -resize 48x48 \) public/favicon.ico
 
-# The README's icon: margin and a soft shadow, so the pale paper reads on a white page.
-rsvg-convert -w 106 -h 106 "$src/feed-roll.svg" | magick png:- -background none -gravity center -extent 128x128 \
-  \( +clone -background '#000000' -shadow 28x3+0+2 \) +swap -background none -layers merge +repage -gravity center -extent 128x128 docs/icon.png
+# The README's icon: margin and a soft shadow, like an app icon on a white page.
+magick "$big" -filter Lanczos -resize 112x112 -background none -gravity center -extent 128x128 \
+  \( +clone -background '#000000' -shadow 28x3+0+2 \) +swap -background none -layers merge +repage -gravity center -extent 128x128 -strip docs/icon.png
+oxipng -q -o 4 --strip safe public/icons/*.png docs/icon.png

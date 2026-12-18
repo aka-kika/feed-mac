@@ -10,7 +10,7 @@ const links = [
 ];
 export default function About({ onWhatsNew }: { onWhatsNew?: () => void }) {
   return <section className="about">
-    <img className="about-icon" src="/icons/feed-v3-192.png" alt="" width={76} height={76}/>
+    <img className="about-icon" src="/icons/feed-v4-192.png" alt="" width={76} height={76}/>
     <h3>Feed{version && <span className="about-version">{version}</span>}</h3>
     <p className="about-line">Your agents’ routines, in one quiet place.</p>
     {notes && onWhatsNew && <button type="button" className="about-whats-new" onClick={onWhatsNew}><Sparkles size={15}/>What’s new in {version}</button>}
